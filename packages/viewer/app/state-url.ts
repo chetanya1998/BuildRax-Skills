@@ -20,6 +20,12 @@ export interface ViewState {
   flows: boolean;
   /** Endpoint selected in the Flows view. */
   route?: string;
+  /** The Design view is open over the canvas. */
+  design: boolean;
+  /** Design view: tab, zoom focus and endpoint for sequences. */
+  designTab?: "arch" | "seq" | "erd" | "concepts" | "score";
+  designFocus?: string;
+  designRoute?: string;
   /** Canvas layout: structured layers or live physics. */
   layout: "layered" | "force";
   color: "package" | "kind" | "language" | "heat";
@@ -39,6 +45,7 @@ export const DEFAULT_STATE: ViewState = {
   view: "graph",
   cost: false,
   flows: false,
+  design: false,
   layout: "force",
   color: "package",
   cluster: true,
@@ -75,6 +82,18 @@ export function decodeState(hash: string): ViewState {
       cost: v.cost === true,
       flows: v.flows === true,
       route: typeof v.route === "string" && v.route ? v.route : undefined,
+      design: v.design === true,
+      designTab:
+        v.designTab === "seq" ||
+        v.designTab === "erd" ||
+        v.designTab === "concepts" ||
+        v.designTab === "score"
+          ? v.designTab
+          : v.designTab === "arch"
+            ? "arch"
+            : undefined,
+      designFocus: typeof v.designFocus === "string" && v.designFocus ? v.designFocus : undefined,
+      designRoute: typeof v.designRoute === "string" && v.designRoute ? v.designRoute : undefined,
       layout: v.layout === "layered" ? "layered" : "force",
       color:
         v.color === "kind" || v.color === "language" || v.color === "heat" ? v.color : "package",

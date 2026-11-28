@@ -219,6 +219,19 @@ and a non-functional scorecard (reliability, scalability, performance, security,
 maintainability, data) that says what is present, absent or risky. Counts, not grades; every line
 says where it came from. See [docs/design.md](docs/design.md).
 
+In the viewer, press **D** for the **Design** view. Double-click a box to zoom from the system
+context to its containers, a container's components, and a component's files and functions
+(the drawing grows out of the box you opened; zoom back out the same way). **Sequences** plays a
+request step by step, through the handler, the database and the queue to the worker. **Data
+model** draws the ER diagram. Every box and arrow is labelled by where it came from.
+
+<img src="docs/images/design-c4.webp" alt="Design view at the components level of the web container: web/src/app, pages, worker and lib inside a dashed boundary, with labelled arrows to Redis, PostgreSQL and BullMQ; the side panel shows the selected worker folder's roles, connections and concepts" width="920">
+
+<img src="docs/images/design-sequence.webp" alt="Sequence of POST /api/orders at step 4: Client calls POST, which writes orders in PostgreSQL and publishes to the BullMQ emails queue, which delivers the job asynchronously to the worker, which writes orders; the step list below links each step to its file and line" width="920">
+
+In the terminal: `buildrax design --sequence "POST /api/orders"` and `buildrax design --erd`, with
+`--mermaid` for diagram text you can paste into docs.
+
 ### Code view: read the code behind any box or arrow
 
 <img src="docs/images/code-view.webp" alt="Graph view in dark mode with a floating code window for the Amazon RDS database: excerpts of docker-compose.yml showing the services that depend on the database, each marked, with headers saying config, secrets masked; the Inspector lists the evidence" width="920">

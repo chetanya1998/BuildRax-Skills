@@ -4,6 +4,7 @@ import "./panels.css";
 import "./toolbar.css";
 import "./blueprint.css";
 import "./cost.css";
+import "./design.css";
 import {
   GraphIndex,
   buildView,
@@ -25,6 +26,9 @@ import { computeLineage } from "./lineage.js";
 import { parseResearch, renderResearchSection } from "./research-ui.js";
 import { readFnIndex, renderFunctionsSection } from "./functions-ui.js";
 import { readRationale, renderWhySection } from "./why-ui.js";
+import { DesignView, type DesignUi } from "./design-ui.js";
+import { buildDesign } from "@buildrax/design";
+import type { FunctionsFile, ReviewFile } from "@buildrax/ir";
 import { parseCost, renderCostSection, renderCostView } from "./cost-ui.js";
 import { renderFlowsView, type FlowsUi } from "./flows-ui.js";
 import { FloatingCode, SHEET_BELOW } from "./flows-code.js";
@@ -239,6 +243,15 @@ function start(model: Model): void {
     { type: "button", role: "radio", title: "Endpoints and what they reach (E)" },
     "Flows",
   );
+  const segDesign = h(
+    "button",
+    {
+      type: "button",
+      role: "radio",
+      title: "System design: C4 zoom, sequences, data model, concepts (D)",
+    },
+    "Design",
+  );
   const segCost = h(
     "button",
     { type: "button", role: "radio", title: "Monthly cost per traffic tier (C)" },
@@ -274,6 +287,23 @@ function start(model: Model): void {
   const costUi: { tier: number; edits: Partial<Assumptions> } = { tier: 0, edits: {} };
   const costBox = h("div", { class: "cost-view", hidden: "", "aria-label": "Cost estimate" });
   const flowsBox = h("div", { class: "cost-view flows-view", hidden: "", "aria-label": "Flows" });
+  const designBox = h("div", {
+    class: "cost-view design-view",
+    hidden: "",
+    "aria-label": "Design",
+  });
+  const fnRaw = fnIndex ? (readJson("buildrax-functions") as FunctionsFile) : undefined;
+  const reviewRaw = readJson("buildrax-review") as ReviewFile | undefined;
+  const review =
+    reviewRaw?.schemaVersion === "buildrax-design-review/v1" && Array.isArray(reviewRaw.items)
+      ? reviewRaw
+      : undefined;
+  const designUi: DesignUi = {
+    tab: state.designTab ?? "arch",
+    focus: state.designFocus ?? "c4:system",
+    ...(state.designRoute ? { route: state.designRoute } : {}),
+  };
+  let designView: DesignView | undefined;
   const readFlag = (key: string): boolean => {
     try {
       return window.localStorage.getItem(key) === "on";
@@ -350,7 +380,7 @@ function start(model: Model): void {
   const syncCanvasCode = (sel: Selection | undefined, steps: TraceStep[]): void => {
     const force = forceCode;
     forceCode = false;
-    if (!flowsCode || !flowsUi.code || state.flows || state.cost) return;
+    if (!flowsCode || !flowsUi.code || state.flows || state.cost || state.design) return;
     const key = sel ? `${sel.type}:${sel.id}|${trace.step}|${trace.direction}` : "";
     if (!force && (key === codeKey || key === closedCodeKey)) return;
     codeKey = key;
@@ -489,6 +519,7 @@ function start(model: Model): void {
     bpSvg,
     costBox,
     flowsBox,
+    designBox,
     legendBox,
     statsBox,
     minimapWrap,
@@ -552,6 +583,7 @@ function start(model: Model): void {
           ["/", "Search"],
           ["V", "Switch Graph / Nodes view"],
           ["E", "Flows view (endpoints)"],
+          ["D", "Design view (C4 zoom, sequences, data model)"],
           ["K", "Code view on/off"],
           ["C", "Cost view"],
           ["F", "Focus on the selection"],
@@ -610,6 +642,7 @@ function start(model: Model): void {
         segGraph,
         segNodes,
         segFlows,
+        segDesign,
         segCost,
       ),
       focusPill,
@@ -964,7 +997,8 @@ function start(model: Model): void {
     const nodes = state.view === "nodes";
     const cost = state.cost;
     const flows = state.flows && !cost;
-    const overlay = cost || flows;
+    const design = state.design && !cost && !flows;
+    const overlay = cost || flows || design;
     document.body.classList.toggle("view-nodes", nodes);
     // Both overlays hide the canvas the same way (view-cost styles).
     document.body.classList.toggle("view-cost", overlay);
@@ -972,15 +1006,18 @@ function start(model: Model): void {
     blueprint.setActive(nodes && !overlay);
     costBox.hidden = !cost;
     flowsBox.hidden = !flows;
+    designBox.hidden = !design;
     segGraph.setAttribute("aria-checked", String(!nodes && !overlay));
     segNodes.setAttribute("aria-checked", String(nodes && !overlay));
     segFlows.setAttribute("aria-checked", String(flows));
+    segDesign.setAttribute("aria-checked", String(design));
     segCost.setAttribute("aria-checked", String(cost));
   }
   function setView(v: ViewState["view"]): void {
-    const wasCost = state.cost || state.flows;
+    const wasCost = state.cost || state.flows || state.design;
     state.cost = false;
     state.flows = false;
+    state.design = false;
     if (state.view === v) {
       if (wasCost) {
         syncView();
@@ -1012,6 +1049,7 @@ function start(model: Model): void {
     if (on) flowsCode?.close();
     if (on) {
       state.flows = false;
+      state.design = false;
       paintCost();
     }
     syncView();
@@ -1061,8 +1099,55 @@ function start(model: Model): void {
     codeKey = "";
     if (on) {
       state.cost = false;
+      state.design = false;
       paintFlows();
     }
+    syncView();
+    writeHash();
+  }
+
+  /** The Design view takes the whole width under the header (it has its own details panel). */
+  const placeDesign = (): void => {
+    const top = root.querySelector("header.top")?.getBoundingClientRect().bottom ?? 48;
+    designBox.style.setProperty("--design-top", `${Math.round(top)}px`);
+  };
+  window.addEventListener("resize", () => {
+    if (state.design) placeDesign();
+  });
+  /** The Design view covers the canvas like Flows; built on first open (pure, no network). */
+  function setDesign(on: boolean): void {
+    state.design = on;
+    flowsCode?.close();
+    codeKey = "";
+    if (on) {
+      state.cost = false;
+      state.flows = false;
+      if (!designView) {
+        const design = buildDesign({ model, functions: fnRaw, rationale, research });
+        designView = new DesignView(designBox, {
+          design,
+          index,
+          functions: fnRaw,
+          rationale,
+          review,
+          ui: designUi,
+          motion: () => state.motion,
+          onChange: () => {
+            state.designTab = designUi.tab;
+            state.designFocus = designUi.focus;
+            state.designRoute = designUi.route;
+            writeHash();
+          },
+          onSelectNode: (id) => {
+            setDesign(false);
+            void selectNode(id);
+          },
+          onOpenCode: openCodeAt,
+        });
+      }
+      placeDesign();
+      designView.render();
+    } else designView?.dispose();
     syncView();
     writeHash();
   }
@@ -1213,6 +1298,8 @@ function start(model: Model): void {
         setView(state.view === "nodes" ? "graph" : "nodes");
       else if (ev.key === "c" || ev.key === "C") setCost(!state.cost);
       else if (ev.key === "e" || ev.key === "E") setFlows(!state.flows);
+      else if (ev.key === "d" || ev.key === "D") setDesign(!state.design);
+      else if (ev.key === "Backspace" && state.design) designView?.zoomOut();
       else if ((ev.key === "k" || ev.key === "K") && flowsCode) setCodeView(!flowsUi.code);
     }
   });
@@ -1263,6 +1350,7 @@ function start(model: Model): void {
   segNodes.addEventListener("click", () => setView("nodes"));
   segCost.addEventListener("click", () => setCost(true));
   segFlows.addEventListener("click", () => setFlows(true));
+  segDesign.addEventListener("click", () => setDesign(true));
   shakeBtn.addEventListener("click", () => scene.reheat());
   unpinBtn.addEventListener("click", () => scene.unpinAll());
   segLayered.addEventListener("click", () => setLayout("layered"));
@@ -1298,6 +1386,7 @@ function start(model: Model): void {
   void refresh({ fit: true }).then(() => {
     if (state.cost) setCost(true);
     else if (state.flows) setFlows(true);
+    else if (state.design) setDesign(true);
   });
 }
 

@@ -45,6 +45,9 @@ Run commands as `buildrax <command>` (use `npx buildrax <command>` if it is not 
    and only add `--online` (AWS list prices) after the user agrees.
 9. **System design** ("explain the architecture", "what patterns does it use", "how resilient is
    it", "prepare an overview for leadership"): `buildrax design` (add `--level 3` for components).
+   For one request step by step use `buildrax design --sequence "POST /orders"`; for the data
+   model `buildrax design --erd` (add `--mermaid` for diagram text). Point the user at the
+   viewer's Design view (key D) to zoom through it visually.
    Quote its provenance labels. "Absent" means a static scan did not see it, not that it is
    missing; never turn the scorecard into a grade. To **review the design** (flaws, risks,
    recommendations, reasons nobody wrote down): run `buildrax design --pack`, follow the brief it

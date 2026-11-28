@@ -4,6 +4,7 @@ import path from "node:path";
 import { injectModel, viewerTemplatePath } from "@buildrax/viewer";
 import { loadFunctions, loadModel, loadNotes, loadRationale, loadResearch } from "./data.js";
 import { collectSources } from "./sources.js";
+import { loadReview } from "./review.js";
 import { collectExcerpts } from "./excerpts.js";
 import { costPathFor, costPricesPathFor } from "./cost.js";
 
@@ -44,6 +45,7 @@ export async function buildViewerHtml(
     loadFunctions(repoPath).catch(() => undefined),
     loadRationale(repoPath).catch(() => undefined),
   ]);
+  const review = await loadReview(repoPath).catch(() => undefined);
   const cost = await loadCostForViewer(repoPath);
   return injectModel(template, model, {
     notes,
@@ -54,6 +56,7 @@ export async function buildViewerHtml(
     cost,
     functions,
     rationale,
+    review,
   });
 }
 

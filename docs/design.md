@@ -54,6 +54,27 @@ Risk checks: circular imports, files imported by 15 or more files (or 10% of fil
 imports, data-access folders importing endpoint folders, a database written by more than one
 container, known advisories and end-of-life versions (from research).
 
+## Sequences and the data model
+
+- `buildrax design --sequence "POST /api/orders"`: the handler (from the function index), its
+  calls followed into repo functions (3 deep), its proven data operations in source order, queue
+  hand-offs to the worker that consumes the same queue (async), and the response. Static: one
+  path through the code as written, not a recorded run.
+- `buildrax design --erd`: data models grouped by database, with fields, relations and the files
+  whose data operations read or write each one.
+- `--mermaid` prints either as Mermaid text; `--json` as data.
+
+## Design view (viewer, key D)
+
+Five tabs: **Architecture** (C1 context → C2 containers → C3 components → C4 code: double-click a
+box, or select it and press Enter, to zoom in; the breadcrumb, "Zoom out" or Backspace zoom out;
+the transition grows the next level out of the box you opened and respects the Motion setting and
+reduced-motion), **Sequences** (pick an endpoint, Play or step through it; each step links to its
+file and line), **Data model** (ER diagram per database), **Concepts** and **Scorecard**. Selecting
+a box shows what it is, its provenance, connections, the concepts found in it, the rationale
+(Why) and any imported agent review. Ctrl+scroll zooms a drawing, drag pans it. Everything is
+computed in the page from the embedded model and side files; it works offline.
+
 ## Agent review (AI, through your coding agent)
 
 BuildRAX never calls a model. AI judgement comes from the coding agent you already use:

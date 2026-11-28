@@ -1,6 +1,13 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { FunctionsFile, Model, NotesFile, RationaleFile, ResearchFile } from "@buildrax/ir";
+import type {
+  FunctionsFile,
+  Model,
+  NotesFile,
+  RationaleFile,
+  ResearchFile,
+  ReviewFile,
+} from "@buildrax/ir";
 
 /** Absolute path to the built single-file viewer template (placeholder data script inside). */
 export function viewerTemplatePath(): string {
@@ -45,6 +52,8 @@ export interface InjectExtras {
   functions?: FunctionsFile;
   /** Rationale index (`.buildrax/rationale.json`) for the inspector's Why section. */
   rationale?: RationaleFile;
+  /** Agent design review (`.buildrax/design-review.json`), labelled AI inference in the viewer. */
+  review?: ReviewFile;
 }
 
 /** Embed a model (and optional notes/research/config) into the viewer HTML. */
@@ -58,5 +67,6 @@ export function injectModel(html: string, model: Model, extras: InjectExtras = {
   if (extras.excerpts) out = setScript(out, "buildrax-excerpts", extras.excerpts);
   if (extras.functions) out = setScript(out, "buildrax-functions", extras.functions);
   if (extras.rationale) out = setScript(out, "buildrax-rationale", extras.rationale);
+  if (extras.review) out = setScript(out, "buildrax-review", extras.review);
   return out;
 }

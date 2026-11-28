@@ -157,6 +157,9 @@ importers:
       '@buildrax/cost':
         specifier: workspace:*
         version: link:../cost
+      '@buildrax/design':
+        specifier: workspace:*
+        version: link:../design
       '@buildrax/graph':
         specifier: workspace:*
         version: link:../graph
@@ -164,6 +167,9 @@ importers:
         specifier: workspace:*
         version: link:../ir
     devDependencies:
+      '@buildrax/ingest':
+        specifier: workspace:*
+        version: link:../ingest
       elkjs:
         specifier: ^0.12.1
         version: 0.12.1

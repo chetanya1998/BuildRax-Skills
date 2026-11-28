@@ -22,10 +22,12 @@
   },
   "dependencies": {
     "@buildrax/cost": "workspace:*",
+    "@buildrax/design": "workspace:*",
     "@buildrax/graph": "workspace:*",
     "@buildrax/ir": "workspace:*"
   },
   "devDependencies": {
+    "@buildrax/ingest": "workspace:*",
     "elkjs": "^0.12.1",
     "vite": "^8.3.8",
     "vite-plugin-singlefile": "^2.3.4"

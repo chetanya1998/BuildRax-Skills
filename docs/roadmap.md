@@ -221,5 +221,11 @@ Phase 1 (design model):
   `buildrax design --import`; checked against the model, stored in `.buildrax/design-review.json`,
   labelled AI inference, unverified or cited).
 
-Phase 1 is complete. Next: phase 2, the animated HLD/LLD view (context → containers → components
-→ code, sequence diagrams, ER diagram) in the viewer.
+Phase 1 is complete.
+
+Phase 2 (animated HLD/LLD view): **done**. The viewer's Design view (D) zooms C1 → C4 with an
+animated transition, plays sequence diagrams per endpoint, draws the ER diagram, and lists
+concepts, the scorecard and the agent review; `buildrax design --sequence`, `--erd` and
+`--mermaid` give the same in the terminal.
+
+Next: the guided tour on today's data, then the deck (HTML + PDF), then an early leadership demo.
