@@ -232,6 +232,18 @@ model** draws the ER diagram. Every box and arrow is labelled by where it came f
 In the terminal: `buildrax design --sequence "POST /api/orders"` and `buildrax design --erd`, with
 `--mermaid` for diagram text you can paste into docs.
 
+### Guided tour: the system explained in plain words
+
+In the Design view, press **▶ Guided tour**. It walks through today's scan stop by stop: what the
+system is, who uses it, its main parts and what each does with the data, one request followed
+step by step through the database and the queue to the worker, the data model, the patterns in
+use, the recorded decisions, and the risks and gaps. Each stop zooms the diagram to what it
+talks about and highlights it; every sentence carries its source label (from code, from config,
+documented, inferred, or AI inference if you imported a review). Play runs it on its own; ←/→
+step, Esc ends it. `buildrax tour` prints the same tour, `--markdown` as a document.
+
+<img src="docs/images/design-tour.webp" alt="Guided tour at stop 4 of 22, 'web: an application': the web container's folders are highlighted while the data stores are dimmed, and the tour card on the right reads that web is a Next.js app with 8 files, 4 endpoints and 1 page that reads and writes orders in PostgreSQL and consumes and publishes emails on BullMQ, each sentence labelled From code" width="920">
+
 ### Code view: read the code behind any box or arrow
 
 <img src="docs/images/code-view.webp" alt="Graph view in dark mode with a floating code window for the Amazon RDS database: excerpts of docker-compose.yml showing the services that depend on the database, each marked, with headers saying config, secrets masked; the Inspector lists the evidence" width="920">

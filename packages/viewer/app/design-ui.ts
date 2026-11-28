@@ -6,6 +6,8 @@ import {
   type DesignModel,
   type Provenance,
   type Sequence,
+  type Tour,
+  type TourView,
 } from "@buildrax/design";
 import type { FnEntry, FunctionsFile, RationaleFile, ReviewFile } from "@buildrax/ir";
 import { h, put, s } from "./dom.js";
@@ -39,6 +41,8 @@ export interface DesignUi {
   route?: string;
   /** Selected box (architecture or data model). */
   selected?: string;
+  /** Guided tour: index of the current stop while the tour is open. */
+  tour?: number;
 }
 
 export interface DesignViewOptions {
@@ -52,6 +56,8 @@ export interface DesignViewOptions {
   onChange: () => void;
   onSelectNode: (id: string) => void;
   onOpenCode?: (path: string, line: number, label: string) => void;
+  /** Guided tour of today's scan (built by @buildrax/design buildTour). */
+  tour?: Tour;
 }
 
 export const PROV_LABEL: Record<Provenance, string> = {
@@ -325,6 +331,7 @@ export class DesignView {
   private stage!: HTMLElement;
   private layer: HTMLElement | undefined;
   private detail!: HTMLElement;
+  private tourSlot!: HTMLElement;
   private scene: DScene | undefined;
   private seq: { timer?: number; step: number } = { step: 0 };
   private seq_cache = new Map<string, Sequence | undefined>();
@@ -364,12 +371,25 @@ export class DesignView {
         h("span", { class: `prov prov-${p}` }, PROV_LABEL[p]),
       ]),
     );
-    this.detail = h("aside", { class: "design-detail", "aria-live": "polite" });
+    this.detail = h("div", { class: "design-detail-body", "aria-live": "polite" });
+    this.tourSlot = h("div", { class: "design-tour-slot" });
+    const aside = h("aside", { class: "design-detail" }, this.tourSlot, this.detail);
     const main = h("div", { class: "design-main" });
+    const tourBtn = this.o.tour?.stops.length
+      ? btn(
+          ui.tour !== undefined ? "End tour" : "▶ Guided tour",
+          {
+            class: "design-tour-btn",
+            title: "A narrated walk through today's scan (←/→ to move, Esc to end)",
+          },
+          () => (ui.tour !== undefined ? this.endTour() : this.startTour()),
+        )
+      : null;
     this.el.replaceChildren(
-      h("div", { class: "design-head" }, tabs, legend),
-      h("div", { class: "design-body" }, main, this.detail),
+      h("div", { class: "design-head" }, tabs, tourBtn ?? "", legend),
+      h("div", { class: "design-body" }, main, aside),
     );
+    if (ui.tour !== undefined) this.tourSlot.append(this.tourCard());
     if (ui.tab === "arch") this.renderArch(main);
     else if (ui.tab === "seq") this.renderSeq(main);
     else if (ui.tab === "erd") void this.renderErd(main);
@@ -449,6 +469,7 @@ export class DesignView {
     this.stage.append(next);
     this.layer = next;
     this.animate(prev, next, from, scene.focus);
+    this.applyHighlight(next);
     const sel = ui.selected ? scene.boxes.find((b) => b.id === ui.selected) : undefined;
     if (sel) this.showBox(sel);
     else this.showOverview();
@@ -808,7 +829,7 @@ export class DesignView {
       tick();
       this.seq.timer = window.setInterval(tick, this.o.motion() && !reducedMotion() ? 1100 : 1600);
     });
-    this.seq.step = 0;
+    this.seq.step = this.pending?.step ?? 0;
     this.highlight(holder, list, stepLbl, seq);
     fill(
       this.detail,
@@ -1068,6 +1089,7 @@ export class DesignView {
         main,
         h("div", { class: "design-stage design-erd" }, h("div", { class: "design-layer" }, svg)),
       );
+      this.applyHighlight(main.lastElementChild ?? undefined);
     }
     put(
       main,
@@ -1225,6 +1247,190 @@ export class DesignView {
     );
   }
 
+  // ------------------------------------------------------------------ guided tour
+
+  private pending: TourView | undefined;
+  private tourTimer: number | undefined;
+
+  get touring(): boolean {
+    return this.o.ui.tour !== undefined;
+  }
+
+  startTour(): void {
+    this.goStop(0);
+  }
+
+  endTour(): void {
+    this.stopTour();
+    this.o.ui.tour = undefined;
+    this.pending = undefined;
+    this.o.onChange();
+    this.render();
+  }
+
+  tourStep(d: number): void {
+    const n = this.o.tour?.stops.length ?? 0;
+    if (this.o.ui.tour === undefined || !n) return;
+    const next = this.o.ui.tour + d;
+    if (next < 0 || next >= n) return;
+    this.goStop(next);
+  }
+
+  private stopTour(): void {
+    if (this.tourTimer) window.clearTimeout(this.tourTimer);
+    this.tourTimer = undefined;
+  }
+
+  /** Show a stop: switch tab, zoom (animated) or step, then highlight what it talks about. */
+  private goStop(i: number): void {
+    const stop = this.o.tour?.stops[i];
+    if (!stop) return;
+    const { ui } = this.o;
+    const v = stop.view;
+    const sameTab = ui.tab === v.tab && this.el.querySelector(".design-body");
+    ui.tour = i;
+    ui.selected = undefined;
+    this.pending = v;
+    if (v.route) ui.route = v.route;
+    // Same architecture tab: zoom in place so the transition shows where we are going.
+    if (sameTab && v.tab === "arch" && v.focus && this.stage?.isConnected) {
+      const from = ui.focus;
+      const box = this.scene?.boxes.find((b) => b.drill === v.focus)?.id;
+      this.refreshTourCard();
+      if (v.focus !== from) void this.navigate(v.focus, { focus: from, ...(box ? { box } : {}) });
+      else this.applyHighlight(this.layer);
+      this.o.onChange();
+      return;
+    }
+    if (
+      sameTab &&
+      v.tab === "seq" &&
+      this.el.querySelector(".design-seq-stage") &&
+      this.el.querySelector<HTMLSelectElement>(".design-route")?.value === v.route
+    ) {
+      this.seq.step = v.step ?? 0;
+      const holder = this.el.querySelector<HTMLElement>(".design-seq-stage")!;
+      const list = this.el.querySelector<HTMLElement>(".design-steps")!;
+      const lbl = this.el.querySelector<HTMLElement>(".design-seq-bar .muted")!;
+      const seq = this.sequenceFor(v.route!);
+      if (seq) this.highlight(holder, list, lbl, seq);
+      this.refreshTourCard();
+      this.o.onChange();
+      return;
+    }
+    ui.tab = v.tab;
+    if (v.focus) ui.focus = v.focus;
+    this.o.onChange();
+    this.render();
+  }
+
+  /** Emphasise the stop's boxes and dim the rest (nothing when the stop names no boxes). */
+  private applyHighlight(scope: Element | undefined): void {
+    const ids = this.o.ui.tour !== undefined ? (this.pending?.highlight ?? []) : [];
+    const boxes = scope?.querySelectorAll<SVGElement>(".d-box") ?? [];
+    for (const b of boxes) {
+      const on = ids.includes(b.dataset["id"] ?? "");
+      b.classList.toggle("d-tour", on);
+      b.classList.toggle("d-dim", ids.length > 0 && !on);
+    }
+  }
+
+  private refreshTourCard(): void {
+    const card = this.tourCard();
+    const old = this.el.querySelector(".design-tour");
+    if (old) old.replaceWith(card);
+    else this.tourSlot.append(card);
+    const b = this.el.querySelector(".design-tour-btn");
+    if (b) b.textContent = "End tour";
+  }
+
+  private tourCard(): HTMLElement {
+    const tour = this.o.tour!;
+    const i = this.o.ui.tour ?? 0;
+    const stop = tour.stops[i]!;
+    const playing = !!this.tourTimer;
+    const play = btn(playing ? "Pause" : "Play", { class: "primary" }, () => {
+      if (this.tourTimer) {
+        this.stopTour();
+        this.refreshTourCard();
+        return;
+      }
+      const tick = (): void => {
+        const cur = this.o.ui.tour;
+        if (cur === undefined || cur >= tour.stops.length - 1 || !this.el.isConnected) {
+          this.stopTour();
+          this.refreshTourCard();
+          return;
+        }
+        this.goStop(cur + 1);
+        schedule();
+      };
+      const schedule = (): void => {
+        const words = (tour.stops[this.o.ui.tour ?? 0]?.lines ?? []).reduce(
+          (n, l) => n + l.text.split(/\s+/).length,
+          0,
+        );
+        this.tourTimer = window.setTimeout(tick, Math.min(14000, 2500 + words * 260));
+        this.refreshTourCard();
+      };
+      schedule();
+    });
+    return h(
+      "section",
+      { class: "design-tour", role: "dialog", "aria-label": "Guided tour", "aria-live": "polite" },
+      h(
+        "div",
+        { class: "design-tour-head" },
+        h("span", { class: "design-level" }, `Tour · ${i + 1} / ${tour.stops.length}`),
+        btn(
+          "×",
+          { class: "design-tour-close", "aria-label": "End tour", title: "End tour (Esc)" },
+          () => this.endTour(),
+        ),
+      ),
+      h("h3", null, stop.title),
+      h(
+        "ul",
+        { class: "design-list" },
+        ...stop.lines.map((l) =>
+          h(
+            "li",
+            null,
+            l.text,
+            " ",
+            h("span", { class: `prov prov-${l.provenance}` }, PROV_LABEL[l.provenance]),
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { class: "design-tour-bar" },
+        btn(
+          "◀ Back",
+          { "aria-label": "Previous stop", ...(i === 0 ? { disabled: "" } : {}) },
+          () => {
+            this.stopTour();
+            this.tourStep(-1);
+          },
+        ),
+        play,
+        btn(
+          "Next ▶",
+          { "aria-label": "Next stop", ...(i >= tour.stops.length - 1 ? { disabled: "" } : {}) },
+          () => {
+            this.stopTour();
+            this.tourStep(1);
+          },
+        ),
+        h(
+          "div",
+          { class: "design-tour-dots", "aria-hidden": "true" },
+          ...tour.stops.map((_, k) => h("span", { class: k === i ? "on" : k < i ? "done" : "" })),
+        ),
+      ),
+    );
+  }
+
   /** Zoom out one level (keyboard). */
   zoomOut(): void {
     const up = parentFocus(this.o.design, this.o.ui.focus);
@@ -1233,6 +1439,7 @@ export class DesignView {
 
   dispose(): void {
     this.stopPlay();
+    this.stopTour();
     this.navSeq++;
   }
 }

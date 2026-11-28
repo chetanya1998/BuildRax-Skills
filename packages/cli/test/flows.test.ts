@@ -4,6 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  formatTour,
+  tourCommand,
   erdCommand,
   formatErd,
   formatSequences,
@@ -262,5 +264,16 @@ describe("design --sequence and --erd", () => {
     const erd = formatErd(await erdCommand(tmp));
     expect(erd).toContain("  Order [orders]  prisma  web/prisma/schema.prisma:12");
     expect(erd).toContain("    -> Customer via customer");
+  });
+});
+
+describe("tour command", () => {
+  it("prints the narrated tour with provenance on every line", async () => {
+    const t = await tourCommand(tmp);
+    const text = formatTour(t);
+    expect(text).toMatch(/^A tour of buildrax-flows-/);
+    expect(text).toMatch(/ 1\. What buildrax-flows-\S+ is/);
+    expect(text).toContain("It reads and writes orders in PostgreSQL.  [from code]");
+    expect(text).toContain("What your coding agent said");
   });
 });

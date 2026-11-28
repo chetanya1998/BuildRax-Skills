@@ -10,3 +10,5 @@ export { buildSequence, sequenceToMermaid } from "./sequence.js";
 export type { SeqMessage, SeqParticipant, Sequence } from "./sequence.js";
 export { buildErd, erdToMermaid } from "./erd.js";
 export type { Erd, ErdEntity, ErdField, ErdGroup, ErdRelation } from "./erd.js";
+export { buildTour, tourToMarkdown } from "./tour.js";
+export type { Tour, TourLine, TourStop, TourView } from "./tour.js";

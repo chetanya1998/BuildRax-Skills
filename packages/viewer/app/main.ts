@@ -27,7 +27,7 @@ import { parseResearch, renderResearchSection } from "./research-ui.js";
 import { readFnIndex, renderFunctionsSection } from "./functions-ui.js";
 import { readRationale, renderWhySection } from "./why-ui.js";
 import { DesignView, type DesignUi } from "./design-ui.js";
-import { buildDesign } from "@buildrax/design";
+import { buildDesign, buildTour } from "@buildrax/design";
 import type { FunctionsFile, ReviewFile } from "@buildrax/ir";
 import { parseCost, renderCostSection, renderCostView } from "./cost-ui.js";
 import { renderFlowsView, type FlowsUi } from "./flows-ui.js";
@@ -302,6 +302,7 @@ function start(model: Model): void {
     tab: state.designTab ?? "arch",
     focus: state.designFocus ?? "c4:system",
     ...(state.designRoute ? { route: state.designRoute } : {}),
+    ...(state.designTour !== undefined ? { tour: state.designTour } : {}),
   };
   let designView: DesignView | undefined;
   const readFlag = (key: string): boolean => {
@@ -1124,6 +1125,9 @@ function start(model: Model): void {
       state.flows = false;
       if (!designView) {
         const design = buildDesign({ model, functions: fnRaw, rationale, research });
+        const tour = buildTour({ design, model, functions: fnRaw, rationale, review });
+        if (designUi.tour !== undefined && designUi.tour >= tour.stops.length)
+          designUi.tour = undefined;
         designView = new DesignView(designBox, {
           design,
           index,
@@ -1136,6 +1140,7 @@ function start(model: Model): void {
             state.designTab = designUi.tab;
             state.designFocus = designUi.focus;
             state.designRoute = designUi.route;
+            state.designTour = designUi.tour;
             writeHash();
           },
           onSelectNode: (id) => {
@@ -1143,6 +1148,7 @@ function start(model: Model): void {
             void selectNode(id);
           },
           onOpenCode: openCodeAt,
+          tour,
         });
       }
       placeDesign();
@@ -1277,8 +1283,9 @@ function start(model: Model): void {
       t instanceof HTMLTextAreaElement ||
       (t instanceof HTMLElement && t.isContentEditable);
     if (ev.key === "Escape") {
-      // Close the innermost thing first: menu, then node view, then the selection.
+      // Close the innermost thing first: menu, then the tour, then node view, then the selection.
       if (!menuPanel.hidden) return setMenu(false);
+      if (state.design && designView?.touring) return designView.endTour();
       results.classList.remove("open");
       if (state.focus) return void exitFocus();
       state.selected = undefined;
@@ -1300,6 +1307,10 @@ function start(model: Model): void {
       else if (ev.key === "e" || ev.key === "E") setFlows(!state.flows);
       else if (ev.key === "d" || ev.key === "D") setDesign(!state.design);
       else if (ev.key === "Backspace" && state.design) designView?.zoomOut();
+      else if (ev.key === "ArrowRight" && state.design && designView?.touring)
+        designView.tourStep(1);
+      else if (ev.key === "ArrowLeft" && state.design && designView?.touring)
+        designView.tourStep(-1);
       else if ((ev.key === "k" || ev.key === "K") && flowsCode) setCodeView(!flowsUi.code);
     }
   });

@@ -44,7 +44,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 340px;
 }
 .design-main {
   min-width: 0;
@@ -54,6 +54,7 @@
   flex-direction: column;
 }
 .design-detail {
+  position: relative;
   border-left: 1px solid var(--line);
   overflow: auto;
   padding: 12px 14px 24px;
@@ -471,6 +472,120 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .s-msg {
+    transition: none;
+  }
+}
+
+/* Guided tour */
+.design-tour-btn {
+  border: 1px solid var(--accent);
+  background: var(--panel);
+  color: var(--accent);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font: 600 12.5px var(--ui);
+  cursor: pointer;
+}
+.design-tour {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--panel-solid);
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+}
+.design-tour h3 {
+  margin: 4px 0 6px;
+  font-size: 16px;
+}
+.design-tour .design-list li {
+  margin: 6px 0;
+  line-height: 1.45;
+}
+.design-tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.design-tour-close {
+  border: 0;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.design-tour-bar {
+  position: sticky;
+  bottom: -12px;
+  padding: 6px 0;
+  background: var(--panel-solid);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.design-tour-bar button {
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: 12.5px var(--ui);
+  cursor: pointer;
+}
+.design-tour-bar button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.design-tour-bar button[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.design-tour-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-left: auto;
+}
+.design-tour-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.design-tour-dots span.done {
+  background: var(--ink-soft);
+}
+.design-tour-dots span.on {
+  background: var(--accent);
+}
+.d-tour .d-shape {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 8px var(--accent));
+}
+.d-dim {
+  opacity: 0.32;
+  transition: opacity 0.35s;
+}
+@media (max-width: 860px) {
+  .design-tour {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 45vh;
+    overflow: auto;
+    margin: 0;
+    z-index: 5;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .d-dim {
     transition: none;
   }
 }

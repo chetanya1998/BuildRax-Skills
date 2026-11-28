@@ -228,4 +228,7 @@ animated transition, plays sequence diagrams per endpoint, draws the ER diagram,
 concepts, the scorecard and the agent review; `buildrax design --sequence`, `--erd` and
 `--mermaid` give the same in the terminal.
 
-Next: the guided tour on today's data, then the deck (HTML + PDF), then an early leadership demo.
+Guided tour on today's data: **done** (`buildrax tour`, `--markdown`; Guided tour in the Design
+view: narrated stops that zoom, highlight and step through the system, provenance on every line).
+
+Next: the deck (HTML + PDF), then an early leadership demo.

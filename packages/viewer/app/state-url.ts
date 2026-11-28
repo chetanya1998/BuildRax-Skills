@@ -26,6 +26,8 @@ export interface ViewState {
   designTab?: "arch" | "seq" | "erd" | "concepts" | "score";
   designFocus?: string;
   designRoute?: string;
+  /** Guided tour stop shown in the Design view. */
+  designTour?: number;
   /** Canvas layout: structured layers or live physics. */
   layout: "layered" | "force";
   color: "package" | "kind" | "language" | "heat";
@@ -94,6 +96,10 @@ export function decodeState(hash: string): ViewState {
             : undefined,
       designFocus: typeof v.designFocus === "string" && v.designFocus ? v.designFocus : undefined,
       designRoute: typeof v.designRoute === "string" && v.designRoute ? v.designRoute : undefined,
+      designTour:
+        typeof v.designTour === "number" && v.designTour >= 0 && v.designTour < 500
+          ? Math.floor(v.designTour)
+          : undefined,
       layout: v.layout === "layered" ? "layered" : "force",
       color:
         v.color === "kind" || v.color === "language" || v.color === "heat" ? v.color : "package",

@@ -75,6 +75,21 @@ a box shows what it is, its provenance, connections, the concepts found in it, t
 (Why) and any imported agent review. Ctrl+scroll zooms a drawing, drag pans it. Everything is
 computed in the page from the embedded model and side files; it works offline.
 
+## Guided tour (`buildrax tour`, viewer: Design view → Guided tour)
+
+A narrated walk through today's scan, built from templates over the design model (no AI). Stops:
+what the system is, who uses it, the building blocks, up to five main parts (what each serves,
+reads, writes, publishes and consumes, its folders and the concepts found in it), where the data
+lives (who writes and reads each store, shared databases), one request step by step (the endpoint
+whose sequence touches the most), the data model, the patterns in use, recorded decisions, risks
+and gaps (absent checks are called "not seen by the scan"), the agent review if one was imported
+(labelled AI inference), and where to go next. Every sentence carries its provenance.
+
+In the viewer each stop drives the Design view: it switches tab, zooms (with the same animated
+transition), highlights the boxes it talks about and dims the rest, or steps the sequence. Back,
+Next, Play (timed by the length of the stop), ←/→ and Esc; the current stop is kept in the URL.
+`buildrax tour --markdown` writes it as a document; `--json` gives the stops and their views.
+
 ## Agent review (AI, through your coding agent)
 
 BuildRAX never calls a model. AI judgement comes from the coding agent you already use:

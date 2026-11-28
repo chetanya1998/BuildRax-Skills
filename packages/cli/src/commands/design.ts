@@ -4,15 +4,33 @@ import {
   buildDesign,
   buildErd,
   buildSequence,
+  buildTour,
   erdToMermaid,
   sequenceToMermaid,
   type DesignModel,
   type Erd,
   type Provenance,
   type Sequence,
+  type Tour,
 } from "@buildrax/design";
 import type { ReviewFile } from "@buildrax/ir";
-import { loadFunctions, loadModel, loadRationale, loadResearch } from "./data.js";
+import { promises as fs } from "node:fs";
+import path from "node:path";
+import { validateReviewFile } from "@buildrax/ir";
+import { buildraxDir, loadFunctions, loadModel, loadRationale, loadResearch } from "./data.js";
+
+/** The imported agent review, if any (read here to keep design.ts free of a cycle with review.ts). */
+async function loadReviewFile(repo: string): Promise<ReviewFile | undefined> {
+  try {
+    const raw: unknown = JSON.parse(
+      await fs.readFile(path.join(buildraxDir(repo), "design-review.json"), "utf8"),
+    );
+    const checked = validateReviewFile(raw);
+    return checked.ok ? checked.file : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 export const PROVENANCE_LABEL: Record<Provenance, string> = {
   code: "from code",
@@ -202,5 +220,34 @@ export function formatErd(erd: Erd, mermaid = false): string {
     }
   }
   out.push("", "* primary key. Add --mermaid for a diagram.");
+  return out.join("\n");
+}
+
+/** The guided tour of today's scan (deterministic narration, provenance on every line). */
+export async function tourCommand(repo: string): Promise<Tour> {
+  const [model, functions, rationale, research] = await Promise.all([
+    loadModel(repo),
+    loadFunctions(repo).catch(() => undefined),
+    loadRationale(repo).catch(() => undefined),
+    loadResearch(repo).catch(() => undefined),
+  ]);
+  const design = buildDesign({ model, functions, rationale, research });
+  const review = await loadReviewFile(repo);
+  return buildTour({ design, model, functions, rationale, review });
+}
+
+export function formatTour(t: Tour): string {
+  const out = [
+    `A tour of ${t.repo}  (scan of ${t.scannedAt.slice(0, 10)}; every line says where it came from)`,
+    "",
+  ];
+  t.stops.forEach((s, i) => {
+    out.push(`${String(i + 1).padStart(2)}. ${s.title}`);
+    for (const l of s.lines) out.push(`    ${l.text}  [${PROVENANCE_LABEL[l.provenance]}]`);
+    out.push("");
+  });
+  out.push(
+    "Open it visually: buildrax view --open, then press D and choose Guided tour. --markdown writes it as a document.",
+  );
   return out.join("\n");
 }

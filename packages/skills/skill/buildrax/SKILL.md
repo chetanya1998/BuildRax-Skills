@@ -47,7 +47,9 @@ Run commands as `buildrax <command>` (use `npx buildrax <command>` if it is not 
    it", "prepare an overview for leadership"): `buildrax design` (add `--level 3` for components).
    For one request step by step use `buildrax design --sequence "POST /orders"`; for the data
    model `buildrax design --erd` (add `--mermaid` for diagram text). Point the user at the
-   viewer's Design view (key D) to zoom through it visually.
+   viewer's Design view (key D) to zoom through it visually. For "walk me through the system" or a
+   newcomer's overview, run `buildrax tour` (plain words, every line labelled) and summarise it;
+   in the viewer it is the Guided tour button.
    Quote its provenance labels. "Absent" means a static scan did not see it, not that it is
    missing; never turn the scorecard into a grade. To **review the design** (flaws, risks,
    recommendations, reasons nobody wrote down): run `buildrax design --pack`, follow the brief it

@@ -1,3 +1,4 @@
+import { promises as fs } from "node:fs";
 import { importCommand, loadReview, packCommand, reviewPathFor } from "./commands/review.js";
 import {
   designCommand,
@@ -5,8 +6,11 @@ import {
   formatDesign,
   formatErd,
   formatSequences,
+  formatTour,
   sequenceCommand,
+  tourCommand,
 } from "./commands/design.js";
+import { tourToMarkdown } from "@buildrax/design";
 import { decisionsCommand, formatDecisions, formatWhy, whyCommand } from "./commands/why.js";
 import { formatFunctions, functionsCommand } from "./commands/functions.js";
 import { Command } from "commander";
@@ -65,6 +69,8 @@ export {
   formatSequences,
   PROVENANCE_LABEL,
   sequenceCommand,
+  formatTour,
+  tourCommand,
 } from "./commands/design.js";
 export {
   buildPack,
@@ -422,6 +428,27 @@ export function buildProgram(): Command {
         );
       },
     );
+
+  program
+    .command("tour")
+    .argument("[path]", "repository containing .buildrax/model.json", ".")
+    .option("--markdown", "print the tour as a Markdown document")
+    .option("--json", "print the tour as JSON")
+    .option("--out <file>", "write the output to a file instead of printing it")
+    .description(
+      "guided tour of the system in plain words, built from today's scan (no AI; provenance on every line)",
+    )
+    .action(async (repo: string, opts: { markdown?: boolean; json?: boolean; out?: string }) => {
+      const t = await tourCommand(repo);
+      const text = opts.json
+        ? JSON.stringify(t, null, 2)
+        : opts.markdown
+          ? tourToMarkdown(t)
+          : formatTour(t);
+      if (!opts.out) return console.log(text);
+      await fs.writeFile(opts.out, `${text}\n`);
+      console.log(`Tour (${t.stops.length} stops) written to ${opts.out}`);
+    });
 
   program
     .command("why")

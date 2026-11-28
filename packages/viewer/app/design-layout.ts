@@ -34,7 +34,7 @@ export function boxSize(b: Pick<DBox, "label" | "sub" | "lines" | "kind">): {
   const h =
     54 +
     (b.lines.length ? b.lines.length * LINE_H + 8 : 0) +
-    (b.kind === "datastore" || b.kind === "queue" ? 10 : 0);
+    (b.kind === "datastore" || b.kind === "queue" ? 10 : b.kind === "person" ? 18 : 0);
   return { w, h };
 }
 
