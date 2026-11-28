@@ -6,3 +6,7 @@ export { ABSENT_NOTE, NFR_CATEGORIES, buildScorecard } from "./scorecard.js";
 export type { CheckStatus, NfrCategory, NfrCheck, NfrSummary, Scorecard } from "./scorecard.js";
 export { DESIGN_VERSION, buildDesign } from "./design.js";
 export type { DesignInput, DesignModel } from "./design.js";
+export { buildSequence, sequenceToMermaid } from "./sequence.js";
+export type { SeqMessage, SeqParticipant, Sequence } from "./sequence.js";
+export { buildErd, erdToMermaid } from "./erd.js";
+export type { Erd, ErdEntity, ErdField, ErdGroup, ErdRelation } from "./erd.js";

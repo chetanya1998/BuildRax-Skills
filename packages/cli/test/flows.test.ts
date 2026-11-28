@@ -4,6 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  erdCommand,
+  formatErd,
+  formatSequences,
+  sequenceCommand,
   checkReview,
   importCommand,
   loadReview,
@@ -239,5 +243,24 @@ describe("design review loop (pack → agent → import)", () => {
       "RISK [medium] Two services write PostgreSQL  (AI inference, unverified)",
     );
     expect(text).toContain("RATIONALE Why a queue  (AI inference, cited)");
+  });
+});
+
+describe("design --sequence and --erd", () => {
+  it("prints an endpoint's sequence and the data models", async () => {
+    const res = await sequenceCommand(tmp, "POST /api/orders");
+    const text = formatSequences(res, "POST /api/orders");
+    expect(text).toContain("SEQUENCE POST /api/orders");
+    expect(text).toContain(
+      'BullMQ (Redis) ~~> new Worker("emails") (worker/emails.ts): delivers (async)',
+    );
+    expect(text).toContain("Client <-- POST (orders/route.ts): response");
+    expect(formatSequences(res, "x", true)).toMatch(/^sequenceDiagram/);
+    expect(formatSequences(await sequenceCommand(tmp, "GET /nope"), "GET /nope")).toMatch(
+      /^No endpoint/,
+    );
+    const erd = formatErd(await erdCommand(tmp));
+    expect(erd).toContain("  Order [orders]  prisma  web/prisma/schema.prisma:12");
+    expect(erd).toContain("    -> Customer via customer");
   });
 });

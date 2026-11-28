@@ -1,4 +1,16 @@
-import { ABSENT_NOTE, buildDesign, type DesignModel, type Provenance } from "@buildrax/design";
+import { GraphIndex, findRoutes } from "@buildrax/graph";
+import {
+  ABSENT_NOTE,
+  buildDesign,
+  buildErd,
+  buildSequence,
+  erdToMermaid,
+  sequenceToMermaid,
+  type DesignModel,
+  type Erd,
+  type Provenance,
+  type Sequence,
+} from "@buildrax/design";
 import type { ReviewFile } from "@buildrax/ir";
 import { loadFunctions, loadModel, loadRationale, loadResearch } from "./data.js";
 
@@ -113,4 +125,82 @@ export function formatReview(r: ReviewFile, scannedAt: string): string[] {
         : []),
     );
   return out;
+}
+
+/** Sequence diagrams for the endpoints matching a query ("GET /api/orders", a path or a route id). */
+export async function sequenceCommand(
+  repo: string,
+  query: string,
+): Promise<{ sequences: Sequence[]; matched: number }> {
+  const [model, functions] = await Promise.all([loadModel(repo), loadFunctions(repo)]);
+  if (!functions)
+    throw new Error(
+      `no function index: run \`buildrax scan ${repo}\` first (it writes functions.json).`,
+    );
+  const routes = findRoutes(new GraphIndex(model), query);
+  const sequences = routes
+    .map((r) => buildSequence(model, functions, r.id))
+    .filter((s): s is Sequence => !!s);
+  return { sequences, matched: routes.length };
+}
+
+export function formatSequences(
+  res: { sequences: Sequence[]; matched: number },
+  query: string,
+  mermaid = false,
+): string {
+  if (!res.matched) return `No endpoint matches "${query}". List them with \`buildrax routes\`.`;
+  if (!res.sequences.length)
+    return `Found the endpoint, but no handler function in the function index (computed or inline handlers are not always resolved). Try \`buildrax flow "${query}"\` for the file-level path.`;
+  if (mermaid) return res.sequences.map(sequenceToMermaid).join("\n\n");
+  const out: string[] = [];
+  for (const s of res.sequences) {
+    const label = (id: string): string => {
+      const p = s.participants.find((x) => x.id === id);
+      return p ? (p.kind === "function" ? `${p.label} (${p.sub})` : p.label) : id;
+    };
+    out.push(`SEQUENCE ${s.route.name}  (static, from code: one path through the code as written)`);
+    for (const m of s.messages)
+      out.push(
+        `  ${String(m.n).padStart(2)}. ${"  ".repeat(m.depth)}${m.kind === "return" ? `${label(m.to)} <-- ${label(m.from)}` : `${label(m.from)} ${m.kind === "async" ? "~~>" : "-->"} ${label(m.to)}`}: ${m.label}${m.evidence?.file && m.evidence.startLine ? `  ${m.evidence.file}:${m.evidence.startLine}` : ""}`,
+      );
+    if (s.truncated) out.push("  (cut short: more than 40 steps or 3 calls deep)");
+    if (s.notFollowed)
+      out.push(`  ${s.notFollowed} call(s) not followed (built-ins, packages, parameters).`);
+    out.push("");
+  }
+  out.push(
+    "--> call or data operation · <-- return · ~~> async (queue to worker). Add --mermaid for a diagram.",
+  );
+  return out.join("\n");
+}
+
+export async function erdCommand(repo: string): Promise<Erd> {
+  return buildErd(await loadModel(repo));
+}
+
+export function formatErd(erd: Erd, mermaid = false): string {
+  if (!erd.groups.length)
+    return "No data models found. Supported: Prisma, TypeORM, Drizzle, Mongoose, Django, SQLAlchemy.";
+  if (mermaid) return erdToMermaid(erd);
+  const name = new Map(erd.groups.flatMap((g) => g.entities.map((e) => [e.id, e.name] as const)));
+  const out: string[] = [];
+  for (const g of erd.groups) {
+    out.push(`${g.name}  (${g.entities.length} model(s))`);
+    for (const e of g.entities) {
+      out.push(
+        `  ${e.name}${e.table ? ` [${e.table}]` : ""}  ${e.orm}  ${e.file ?? ""}${e.line ? `:${e.line}` : ""}`,
+        `    ${e.fields.map((f) => `${f.pk ? "*" : ""}${f.name}${f.type ? `: ${f.type}` : ""}`).join(", ") || "(no fields read)"}${e.moreFields ? ` +${e.moreFields} more` : ""}`,
+      );
+      for (const r of erd.relations.filter((x) => x.from === e.id))
+        out.push(
+          `    -> ${name.get(r.to) ?? r.to}${r.many ? " (many)" : ""} via ${r.fields.join(", ")}`,
+        );
+      if (e.readBy.length) out.push(`    read by ${e.readBy.map((f) => f.slice(5)).join(", ")}`);
+      if (e.writtenBy.length)
+        out.push(`    written by ${e.writtenBy.map((f) => f.slice(5)).join(", ")}`);
+    }
+  }
+  out.push("", "* primary key. Add --mermaid for a diagram.");
+  return out.join("\n");
 }

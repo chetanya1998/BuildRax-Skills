@@ -1,5 +1,12 @@
 import { importCommand, loadReview, packCommand, reviewPathFor } from "./commands/review.js";
-import { designCommand, formatDesign } from "./commands/design.js";
+import {
+  designCommand,
+  erdCommand,
+  formatDesign,
+  formatErd,
+  formatSequences,
+  sequenceCommand,
+} from "./commands/design.js";
 import { decisionsCommand, formatDecisions, formatWhy, whyCommand } from "./commands/why.js";
 import { formatFunctions, functionsCommand } from "./commands/functions.js";
 import { Command } from "commander";
@@ -50,7 +57,15 @@ export {
   researchPathFor,
 } from "./commands/data.js";
 export { findFunctions, formatFunctions, functionsCommand } from "./commands/functions.js";
-export { designCommand, formatDesign, PROVENANCE_LABEL } from "./commands/design.js";
+export {
+  designCommand,
+  erdCommand,
+  formatDesign,
+  formatErd,
+  formatSequences,
+  PROVENANCE_LABEL,
+  sequenceCommand,
+} from "./commands/design.js";
 export {
   buildPack,
   checkReview,
@@ -349,14 +364,40 @@ export function buildProgram(): Command {
     .option("--pack", "write a review brief for your coding agent to .buildrax/design-pack.md")
     .option("--out <file>", "with --pack: write the brief here instead")
     .option("--import <file>", "check your agent's review (JSON) and store it as AI inference")
+    .option("--sequence <endpoint>", 'sequence diagram of an endpoint ("GET /api/orders")')
+    .option("--erd", "data models by database: fields, relations, who reads and writes them")
+    .option("--mermaid", "with --sequence or --erd: print Mermaid diagram text")
     .description(
       "design view: C4 context/containers/components, system-design concepts and an NFR scorecard",
     )
     .action(
       async (
         repo: string,
-        opts: { level: string; json?: boolean; pack?: boolean; out?: string; import?: string },
+        opts: {
+          level: string;
+          json?: boolean;
+          pack?: boolean;
+          out?: string;
+          import?: string;
+          sequence?: string;
+          erd?: boolean;
+          mermaid?: boolean;
+        },
       ) => {
+        if (opts.sequence) {
+          const res = await sequenceCommand(repo, opts.sequence);
+          console.log(
+            opts.json
+              ? JSON.stringify(res.sequences, null, 2)
+              : formatSequences(res, opts.sequence, opts.mermaid),
+          );
+          return;
+        }
+        if (opts.erd) {
+          const erd = await erdCommand(repo);
+          console.log(opts.json ? JSON.stringify(erd, null, 2) : formatErd(erd, opts.mermaid));
+          return;
+        }
         if (opts.pack) {
           const p = await packCommand(repo, opts.out);
           console.log(
